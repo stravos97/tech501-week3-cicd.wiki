@@ -1,7 +1,8 @@
 ### 1. Generate an SSH Key
 
 Run the following command to generate a new RSA key (4096 bits) with your email as a comment:
-![Pasted image 20250204154321](https://github.com/user-attachments/assets/16eda5be-34d6-41c7-84e0-f92fd0360991)
+![Pasted image 20250204154321](
+
 
 ```bash
 ssh-keygen -t rsa -b 4096 -C "haashimalvi@pm.me"
@@ -142,3 +143,41 @@ Now, your commits will be correctly attributed.
 If we go back to Github we can see this was set successfully
 
 ![Pasted image 20250204161539](https://github.com/user-attachments/assets/7a7aba77-93db-48e1-96ce-5061b48077d1)
+We need to add read/write access to a single repo, for our test ci/cd repo
+
+our key might be bad, bcause it is just linked to my laptop. I generated a new one just for this. Going add the private key to jenkins and public key to github
+
+![](images/IMG-061355.png)
+
+![](images/IMG-061404.png)
+![](images/IMG-061405-1.png)
+![](images/IMG-061408.png)
+Make sure you add /
+
+```bash
+https://github.com/stravos97/tech501-sparta-app-cicd/
+```
+
+![](images/IMG-061410.png)
+
+We need our private ssh key
+
+![](images/IMG-061411.png)
+
+![](images/IMG-061413.png)
+
+This one doesn't have the name in it, remove it later and add it with my name in it
+
+![](images/IMG-061425.png)
+
+![](images/IMG-061432.png)
+
+latest image, this is the correct settings
+
+![](images/IMG-061435.png)
+![](images/IMG-061436.png)
+
+based on structure from root folder
+![](images/IMG-061437.png)
+
+![](images/IMG-061437-1.png)

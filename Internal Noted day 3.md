@@ -47,3 +47,4 @@ Continous delivery is deployment of the code into a test environment. It means h
 Continous Delivery has some sort of approval before going to prod. Continous deployment means it can be pushed straight to production 
 
 delivery is ready to deploy an artifact, and deployment is the code with the end user. the continous feedback loops of end user reports a poblem. the dev fixes it., pushes and starts a jenkins job, it ends on the end user's system
+
