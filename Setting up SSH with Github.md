@@ -37,7 +37,6 @@ ssh-keygen -t rsa -b 4096 -C "haashimalvi@pm.me"
     - Paste your public key into the key field and give it a descriptive title (e.g., "GH Hetzner VM Key").
     - Click **Add SSH key**.
 
-_Images in your original notes illustrate these steps; refer to them for visual guidance._
 
 ![Pasted image 20250204154954](https://github.com/user-attachments/assets/44bb889f-75a0-4f1a-9038-c5020a0f50ea)
 Navigate to `SSH and GPG Keys`
