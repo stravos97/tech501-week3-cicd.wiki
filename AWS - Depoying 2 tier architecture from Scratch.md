@@ -1,7 +1,7 @@
 ![](images/aws-ssh-key-selection.png)
-Use your current ssh key
+Use your current ssh key from your pc
 
-Use ireland for all info
+Use Ireland for your region
 
 ### 1. Launching an AWS EC2 Instance
 
