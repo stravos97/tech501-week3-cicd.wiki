@@ -48,3 +48,35 @@ Continous Delivery has some sort of approval before going to prod. Continous dep
 
 delivery is ready to deploy an artifact, and deployment is the code with the end user. the continous feedback loops of end user reports a poblem. the dev fixes it., pushes and starts a jenkins job, it ends on the end user's system
 
+![](images/IMG-061404.png)
+![](images/IMG-061405-1.png)
+![](images/IMG-061408.png)
+Make sure you add /
+
+```bash
+https://github.com/stravos97/tech501-sparta-app-cicd/
+```
+
+![](images/IMG-061410.png)
+
+We need our private ssh key
+
+![](images/IMG-061411.png)
+
+![](images/IMG-061413.png)
+
+This one doesn't have the name in it, remove it later and add it with my name in it
+
+![](images/IMG-061425.png)
+
+![](images/IMG-061432.png)
+
+latest image, this is the correct settings
+
+![](images/IMG-061435.png)
+![](images/IMG-061436.png)
+
+based on structure from root folder
+![](images/IMG-061437.png)
+
+![](images/IMG-061437-1.png)
