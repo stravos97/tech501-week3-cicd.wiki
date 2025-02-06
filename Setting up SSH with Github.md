@@ -11,9 +11,9 @@ ssh-keygen -t rsa -b 4096 -C "haashimalvi@pm.me"
     
 
 ![Pasted image 20250204154459](https://github.com/user-attachments/assets/8bcc0e92-cb1a-45be-a044-d1c25d12587c)
+
 - **Verify Key Location:**  
     Make sure the key file is in the correct directory. You can check your public key with:
-    
     
 ```bash
     cat ~/.ssh/gh-hetzner-vm.pub
@@ -39,12 +39,18 @@ ssh-keygen -t rsa -b 4096 -C "haashimalvi@pm.me"
 
 
 ![Pasted image 20250204154954](https://github.com/user-attachments/assets/44bb889f-75a0-4f1a-9038-c5020a0f50ea)
+
 Navigate to `SSH and GPG Keys`
+
 ![Pasted image 20250204155033](https://github.com/user-attachments/assets/a6d93ebf-7d7b-4197-ade9-3a85b47c6e9f)
 
+
 Click `Create` and insert your public key with a name that best describes the device it is coming from.
+
 Click `Add SSH Key`
+
 ![Pasted image 20250204155205](https://github.com/user-attachments/assets/e4c462c6-2eba-4e3c-a92e-308b9b38d0f3)
+
 ### 3. Start the SSH Agent & Add Your Key
 
 - **Start the SSH Agent:**
@@ -85,6 +91,7 @@ Click `Add SSH Key`
 1. **Initialize a Local Repository:**
     
     Create a new directory (for example, `tech501-test-ssh`) and initialize a Git repository:
+    
 ![Pasted image 20250204160430](https://github.com/user-attachments/assets/dedb8645-4aba-43cd-93a7-b776e2fd7a10)
 
 ```bash
@@ -103,6 +110,7 @@ gh repo create tech501-test-ssh --public --source=. --remote=origin
 Alternatively, create the repository manually on the GitHub web portal.
 
 ![Pasted image 20250204160941](https://github.com/user-attachments/assets/61646525-7a91-4259-8c21-bfb2061dbcda)
+
 **Follow GitHub’s Post-Init Instructions:**
 
 Once created we need to run the following list of commands. This changes from repo to repo on first init. Github **will** always give you these instructions on a new repo creation so we can copy and paste.
@@ -132,4 +140,5 @@ Now, your commits will be correctly attributed.
 ![Pasted image 20250204161457](https://github.com/user-attachments/assets/f4c4c550-fdd3-4219-82d9-0dc0a8f862d1)
 
 If we go back to Github we can see this was set successfully
+
 ![Pasted image 20250204161539](https://github.com/user-attachments/assets/7a7aba77-93db-48e1-96ce-5061b48077d1)
