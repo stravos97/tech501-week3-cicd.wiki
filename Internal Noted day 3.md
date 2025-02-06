@@ -4,7 +4,7 @@
 
 Git is a distrubuted VCS and you only get the true benifit once you push the changes to a remote repo
 
-![](images/IMG-061129.png)
+![](images/IMG-061136.png)
 
 ![](images/IMG-061132.png)
 
