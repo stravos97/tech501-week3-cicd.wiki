@@ -1,21 +1,21 @@
-![](aws-ssh-key-selection.png)
+![](images/aws-ssh-key-selection.png)
 Use your current ssh key
 
 Use ireland for all info
 
 
 
-![](aws-ec2-t3micro-ubuntu.png)
+![](images/aws-ec2-t3micro-ubuntu.png)
 
 Set the VM as t.3 micro
 and select Ubutntu 22.0.4
 Take a note of the instance username e.g. `ubuntu`
-![](aws-ec2-allow-ssh-http.png)
+![](images/aws-ec2-allow-ssh-http.png)
 and allow SSH and HTTP traffic. SSH for testing , it will be disabled later
 
 Click `Launch instance` and then find the public IP address
 
-![](aws-ssh-connection.png)
+![](images/aws-ssh-connection.png)
 
 So we can ssh into it. In this case:
 ```bash
@@ -33,14 +33,14 @@ Once we have SSH'd in we are following the same steps as before, namely:
 
 **Install Mongo DB**
 
-![](mongo-installation.png)
+![](images/mongo-installation.png)
 
 **Configure MongoDB**
 
 Set the bindIP
-![](mongo-bindip-config.png)
+![](images/mongo-bindip-config.png)
 
-![](mongo-config-changes.png)
+![](images/mongo-config-changes.png)
 
 
 5. **Enable and Restart MongoDB:**
@@ -55,17 +55,17 @@ Set the bindIP
         - `restart mongod`: Restarts the MongoDB service to apply configuration changes.
         - `status mongod`: Checks if MongoDB is running correctly.
 
-![](aws-security-group-mongodb.png)
+![](images/aws-security-group-mongodb.png)
 
 Enable access to the Mongodb port so the Sparta App can communicate to the DB using it's vnet ip adrress
 ### Deploying the Application
-![](aws-sparta-deploy-step1.png)
+![](images/aws-sparta-deploy-step1.png)
 
-![](aws-sparta-deploy-step2.png)
+![](images/aws-sparta-deploy-step2.png)
 Enable port 3000
-![](aws-enable-port3000.png)
+![](images/aws-enable-port3000.png)
 
-![](aws-ssh-into-instance2.png)
+![](images/aws-ssh-into-instance2.png)
 
 We are then SSH'ing into the new one:
 
@@ -94,10 +94,10 @@ Then follow the process of
             - `apt-get install nginx`: Installs the NGINX web server.
             - `systemctl status nginx`: Checks the status of the NGINX service to ensure it's running.
 
-![](nginx-installation.png)
+![](images/nginx-installation.png)
 
 Setup the reverse proxy on port 3000:
-![](Pasted%20image%2020250205150043.png)
+![](images/Pasted%20image%2020250205150043.png)
 Edit this file
 ```bash
 sudo vi /etc/nginx/sites-available/default
@@ -143,11 +143,11 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs
 I'm currently using npm -v `8.5.1`, and node -v `v12.22.9`
 
 If you get this error:
-![](node-wrong-version-error.png)
+![](images/node-wrong-version-error.png)
 
 the node was the wrong version, it needs to be uninstall and built from source again
 
-![](node-export-db-host.png)
+![](images/node-export-db-host.png)
 You then need to export the DB host as an environmental variable for the sparta app to query the DB
 
 ```bash
