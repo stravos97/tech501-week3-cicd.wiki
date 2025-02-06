@@ -80,3 +80,27 @@ based on structure from root folder
 ![](images/IMG-061437.png)
 
 ![](images/IMG-061437-1.png)
+The job did hang and the worker node needed to be deleted and the job too
+
+![](images/IMG-061447.png)
+
+We are going to make a dev branch
+
+![](images/IMG-061458.png)
+
+**Setup webhook**
+
+![](images/IMG-061500.png)
+
+![](images/IMG-061501.png)
+
+![](images/IMG-061505-1.png)
+
+```bash
+http://52.31.15.176:8080/github-webhook/
+```
+need to make sure the github-webhook is is in ther followed by `/`
+
+job 2 just does the merge, make sure you get that set up
+
+need a new private key for ec2 instance
