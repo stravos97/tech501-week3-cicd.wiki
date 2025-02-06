@@ -4,7 +4,6 @@ Use your current ssh key
 Use ireland for all info
 
 
-
 ![](images/aws-ec2-t3micro-ubuntu.png)
 
 Set the VM as t.3 micro
