@@ -41,6 +41,8 @@ _Steps:_ 
 - paste link to documentation around COB
 ```
 
+![](images/IMG-061132.png)
+
 ## Task 2
 
 Make sure Job 1 is linked to /dev 
