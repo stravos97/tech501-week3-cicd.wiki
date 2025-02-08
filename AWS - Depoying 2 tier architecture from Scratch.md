@@ -1,6 +1,44 @@
-# Setting Up a Two-Tier Architecture in AWS: A Complete Beginner's Guide
+# AWS Two-Tier Architecture: Complete Beginner's Guide
 
-## Before You Begin
+## Architecture Overview
+
+### System Design Diagram
+```
+[Internet Users]
+       ↓
+[Application Tier]           ↔           [Database Tier]
+(EC2 Instance)                      (EC2 Instance)
+├─ Public IP                        ├─ Private IP
+├─ Ports Open:                      ├─ Ports Open:
+│  - 80 (HTTP)                      │  - 27017 (MongoDB)
+│  - 3000 (Node.js App)             │
+│  - 22 (SSH)                       │
+└─ Components:                      └─ Components:
+   - NGINX (Reverse Proxy)              - MongoDB
+   - Node.js Application
+   - PM2 Process Manager
+
+```
+
+### Component Breakdown
+1. **Application Tier**
+   - **EC2 Instance**: Virtual server running Ubuntu 22.04
+   - **NGINX**: Handles web traffic and routes requests
+   - **Node.js**: Runs the application logic
+   - **Security**: Protected by security group firewall rules
+
+2. **Database Tier**
+   - **EC2 Instance**: Dedicated database server
+   - **MongoDB**: NoSQL database for data storage
+   - **Security**: Isolated with strict access rules
+
+### Data Flow
+1. User → HTTP Request → Application Tier (Port 80)
+2. NGINX → Routes to Node.js (Port 3000)
+3. Node.js → MongoDB Query → Database Tier (Port 27017)
+4. MongoDB → Returns Data → Node.js → User
+
+## Before You Begin (Prerequisites)
 
 ### Understanding AWS and Two-Tier Architecture
 
@@ -18,16 +56,17 @@ This separation makes your application:
 - Easier to maintain (can update each part separately)
 - More reliable (problems with one don't affect the other)
 
-#### How They Work Together
-```
-[Users] → [App Instance (Your Website)] → [Database Instance (MongoDB)]
-   ↑           Port 80/3000                    Port 27017
-   |
-Access through
-public IP
-```
+#### Key Networking Concepts
+| Port  | Service      | Purpose                          | Security Recommendation         |
+|-------|--------------|----------------------------------|----------------------------------|
+| 22    | SSH          | Secure server access             | Restrict to your IP              |
+| 80    | HTTP         | Web traffic                      | Open to public                   |
+| 3000  | Node.js      | Application runtime              | Keep private, NGINX proxy         |
+| 27017 | MongoDB      | Database connections             | Only allow from app tier          |
 
-## Part 1: Setting Up the Database Instance
+## Implementation Guide
+
+### Part 1: Database Tier Setup
 
 ### 1. Creating Your First EC2 Instance (Database)
 
@@ -145,7 +184,7 @@ sudo systemctl status mongod
 - `enable`: Makes MongoDB start automatically on reboot
 - `status`: Checks if MongoDB is running correctly
 
-## Part 2: Setting Up the App Instance
+### Part 2: Application Tier Setup
 
 ### 1. Create Second EC2 Instance (App)
 
@@ -159,9 +198,11 @@ Follow the same steps as before, but with these differences:
    ![](images/aws-enable-port3000.png)
 
 ### 2. Connect to App Instance
+
 ```bash
 ssh ubuntu@<Your-App-Public-IP>
 ```
+
 ![](images/aws-ssh-into-instance2.png)
 
 ### 3. Setting Up the Application
@@ -180,6 +221,7 @@ Why NGINX? It's a web server that will:
 - Direct traffic to your Node.js app
 - Handle multiple connections efficiently
 - Provide basic security
+
 ![](images/nginx-installation.png)
 
 #### C. Configure NGINX
@@ -200,6 +242,7 @@ location / {
 }
 ```
 Why? This tells NGINX to forward web traffic to your Node.js app
+
 ![](images/Pasted%20image%2020250205150043.png)
 
 3. Apply changes:
@@ -224,7 +267,9 @@ npm -v
 ```
 
 If you see version errors:
+
 ![](images/node-wrong-version-error.png)
+
 Follow the uninstall/reinstall steps in the error message
 
 ### 4. Connect to Database
@@ -234,23 +279,34 @@ Set up database connection:
 export DB_HOST=mongodb://<Database-Private-IP>:27017/posts
 printenv DB_HOST
 ```
+
 Replace `<Database-Private-IP>` with your database instance's private IP
+
 ![](images/node-export-db-host.png)
 
-## Testing Your Setup
+## Validation & Testing
 
-### 1. Test Database Connection
-From your App Instance:
+### Connectivity Checks
+1. **Database Access Test**
 ```bash
-# Install MongoDB client
-sudo apt-get install mongodb-clients
-
-# Try connecting to your database
-mongosh mongodb://<Database-Private-IP>:27017
+# From App Instance:
+mongo --host <database-private-ip> --port 27017
+> show dbs  # Should list available databases
 ```
-You should see the MongoDB shell prompt
 
-### 2. Test Web Application
+2. **Application Health Check**
+```bash
+curl -I http://localhost:3000/health
+# Expected response: HTTP/1.1 200 OK
+```
+
+3. **NGINX Routing Test**
+```bash
+curl http://localhost
+# Should return your application's homepage
+```
+
+### 1. Test Web Application
 1. Access your app through browser:
    ```
    http://<Your-App-Public-IP>
@@ -258,59 +314,100 @@ You should see the MongoDB shell prompt
 2. You should see your application page
 3. Try accessing the posts page to verify database connection
 
+## Maintenance & Monitoring
+
+### Daily Operations
+1. **Application Monitoring**
+```bash
+pm2 logs  # View application logs
+pm2 monit  # Real-time monitoring
+```
+
+2. **Security Updates**
+```bash
+# Update all packages
+sudo apt-get update && sudo apt-get upgrade -y
+
+# Restart services
+sudo systemctl restart mongod nginx
+```
+
 ## Troubleshooting Guide
 
+### Common Issues & Solutions
+**1. "Connection Refused" to MongoDB**
+- Check security group allows port 27017 from app tier
+- Verify MongoDB is running: `sudo systemctl status mongod`
+- Confirm bindIp is 0.0.0.0 in `/etc/mongod.conf`
+
+**2. Application Not Accessible**
+- Check NGINX: `sudo systemctl status nginx`
+- Test app directly: `curl http://localhost:3000`
+- Verify Node.js is running: `pm2 list`
+
+**3. SSH Connection Issues**
+- Confirm security group allows port 22 from your IP
+- Verify correct key pair: `ssh-keygen -l -f your-key.pem`
+- Check instance status in AWS console
+
+**4. Port Configuration Errors**
+```bash
+# Check open ports
+sudo netstat -tulpn
+
+# Verify security group rules
+aws ec2 describe-security-groups --group-ids <your-group-id>
+```
+
 ### Can't Connect to MongoDB?
-1. Check MongoDB is running:
+5. Check MongoDB is running:
    ```bash
    sudo systemctl status mongod
    ```
-2. Verify bindIp in mongod.conf
-3. Check security group allows port 27017
-4. Verify DB_HOST environment variable
+6. Verify bindIp in mongod.conf
+7. Check security group allows port 27017
+8. Verify DB_HOST environment variable
 
 ### Application Not Loading?
-1. Check NGINX is running:
+9. Check NGINX is running:
    ```bash
    sudo systemctl status nginx
    ```
-2. Verify Node.js version:
+10. Verify Node.js version:
    ```bash
    node -v
    ```
-3. Check application logs:
+11. Check application logs:
    ```bash
    pm2 logs
    ```
 
 ### Security Group Issues?
-1. Verify all required ports are open
-2. Check source IPs/security groups
-3. Remember:
+12. Verify all required ports are open
+13. Check source IPs/security groups
+14. Remember:
    - App needs ports 22, 80, 3000
    - Database needs ports 22, 27017
 
 ## Security Best Practices
 
-1. **Regularly Update Systems**
+15. **Regularly Update Systems**
    ```bash
    sudo apt-get update && sudo apt-get upgrade -y
    ```
 
-2. **Monitor Logs**
+16. **Monitor Logs**
    ```bash
    sudo tail -f /var/log/nginx/error.log  # NGINX errors
    sudo tail -f /var/log/mongodb/mongod.log  # MongoDB logs
    ```
 
-3. **Backup Database Regularly**
+17. **Backup Database Regularly**
    ```bash
    mongodump --uri="mongodb://<Database-Private-IP>:27017"
    ```
 
-4. **Keep Security Groups Tight**
+18. **Keep Security Groups Tight**
    - Only open necessary ports
    - Restrict sources where possible
    - Review rules regularly
-
-Remember: This setup is for learning purposes. Production environments need additional security measures!
