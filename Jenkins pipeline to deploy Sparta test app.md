@@ -1,391 +1,581 @@
-##  Task
+# Jenkins Pipeline Guide: Deploying the Sparta Test App
+
+## Introduction
+This guide will walk you through setting up a complete Continuous Integration/Continuous Deployment (CI/CD) pipeline using Jenkins. The pipeline consists of three jobs that work together to test, merge, and deploy your application.
+
+### What is CI/CD?
+- **Continuous Integration (CI)**: Automatically tests code changes when developers push updates
+- **Continuous Deployment (CD)**: Automatically deploys successfully tested code to production
+- **Benefits**: Faster development, fewer bugs, automated testing and deployment
+
+### Why Three Jobs?
+1. **Job 1 (Testing)**: Ensures your code changes work correctly
+2. **Job 2 (Merging)**: Safely combines tested code with the main codebase
+3. **Job 3 (Deployment)**: Gets your code running on the production server
+
+## Quick Start Guide
+
+### 1. Initial Setup (One-time)
+1. Install required Jenkins plugins
+2. Set up GitHub SSH keys
+3. Configure AWS EC2 instance
+4. Install dependencies on EC2
+
+### 2. Create Pipeline (10-15 minutes)
+1. Create Job 2 (CI Merge):
+   ```
+   Dashboard → New Item → Freestyle project
+   Name: <yourname>-job2-ci-merge
+   ```
+
+2. Create Job 3 (CD Deploy):
+   ```
+   Dashboard → New Item → Freestyle project
+   Name: <yourname>-job3-cd-deploy
+   ```
+
+### 3. Test Pipeline (5 minutes)
+1. Create dev branch:
+   ```bash
+   git checkout -b dev
+   ```
+
+2. Make test change:
+   ```bash
+   echo "Test change" >> README.md
+   git add README.md
+   git commit -m "Test pipeline"
+   git push origin dev
+   ```
+
+3. Watch pipeline execute:
+   - Job 1: Tests code
+   - Job 2: Merges to main
+   - Job 3: Deploys to EC2
+
+## Security Considerations
+
+### 1. Access Control
+- Use Jenkins Role-Based Access Control (RBAC)
+- Limit admin access to necessary users
+- Use separate service accounts for automation
+
+### 2. Credential Management
+- Store all credentials in Jenkins Credentials Manager
+- Never hardcode sensitive data in scripts
+- Rotate credentials regularly
+- Use encrypted credentials only
+
+### 3. Network Security
+- Configure Jenkins behind a firewall
+- Use HTTPS for web interface
+- Limit incoming connections to necessary ports
+- Keep security groups restrictive
+
+### 4. Source Code Security
+- Enable branch protection rules
+- Require code reviews
+- Run security scans in pipeline
+- Keep dependencies updated
+
+### 5. Deployment Security
+- Use principle of least privilege
+- Secure SSH connections
+- Monitor deployment logs
+- Regular security audits
+
+## Prerequisites
+
+### Required Components
+- Jenkins server is installed and running
+- Job 1 (`<yourname>-job1-ci-test`) is already set up and working
+- Access to a GitHub repository
+- An AWS EC2 instance ready for deployment
+
+### Prerequisites Check
+Before starting, verify you have everything ready:
+
+1. **Jenkins Server**
+   - Jenkins is running and accessible
+   - You have admin access to Jenkins
+   - Required plugins installed:
+     - Git plugin
+     - GitHub plugin
+     - SSH plugin
+     - Copy Artifact plugin
+
+2. **GitHub Repository**
+   - Repository contains your application code
+   - You have admin access to the repository
+   - SSH key pair is set up for GitHub
+
+3. **AWS EC2 Instance**
+   - Instance is running
+   - You have the .pem key file
+   - Security group allows:
+     - SSH access (port 22) from Jenkins
+     - Application port (e.g., 3000) for web access
+   - Required software installed:
+     - Node.js
+     - npm
+     - PM2 (for process management)
+
+## Pipeline Overview
+
+### Pipeline Flow Diagram
+```mermaid
+graph LR
+    A[Developer Push] -->|to dev branch| B[Job 1: CI Test]
+    B -->|Tests Pass| C[Job 2: CI Merge]
+    B -->|Tests Fail| F[Fix Issues]
+    F -->|New Push| B
+    C -->|Merge Success| D[Job 3: CD Deploy]
+    D -->|Deploy Success| E[Live on EC2]
 ```
-Pre-requisites: You already have: 
 
-- Job 1 <yourname>-job1-ci-test working 
+### Pipeline Jobs
+1. **Job 1 (CI Test)**
+   - Triggered by: Push to dev branch
+   - Purpose: Tests code changes
+   - Output: Pass/Fail status
 
-_Steps:_ 
+2. **Job 2 (CI Merge)**
+   - Triggered by: Successful Job 1
+   - Purpose: Merges dev into main
+   - Output: Updated main branch
 
-1. Get Job 2 working: 
+3. **Job 3 (CD Deploy)**
+   - Triggered by: Successful Job 2
+   - Purpose: Deploys to EC2
+   - Output: Live application
 
-- Name Job 2: similar to <yourname>-job2-ci-merge 
-- Create a _dev_ branch on your local git repo sparta-test-app-cicd 
-- Make a change to _dev_ branch and push the code to GitHub - the webhook needs to trigger the pipeline 
-- If the tests pass on Job 1, Job 2 should run (and the code should merge from _dev_ to _main_ branch) 
+## Step-by-Step Guide
 
-2. Get Job 3 working: 
+### 1. Setting Up Job 2 (CI Merge)
 
-- Name Job 3: similar to <yourname>-job3-cd-deploy 
-- Copy the updated & tested code **from Jenkins** to the AWS EC2 instance 
-- Jenkins will need to SSH into the EC2 instance to update the code & re-run the app 
-- Each person will need to add the key/SSH credentials/pem file on Jenkins for Job 3 to access your EC2 instance (unless everyone is using the same key pair for their EC2 instances - in this case only one person needs to add the private key on Jenkins) 
-- To copy the code from Jenkins to to EC2, use the scp or rsync commands from Jenkins 
+#### Creating the Job
+1. Go to Jenkins Dashboard
+2. Click "New Item"
+3. Enter name: `<yourname>-job2-ci-merge`
+4. Select "Freestyle Project"
+5. Click "OK"
 
-- DO NOT: git clone from _main_ branch and push to production 
+#### General Settings
+![General Configuration](images/IMG-061540.png)
+- **Description**: A clear description helps team members understand the job's purpose
+- **Discard old builds**: Enabled
+  - What: Automatically removes old build records and artifacts
+  - Why: Prevents Jenkins from running out of disk space
+  - Setting: Keep only last 5 builds (recommended for most projects)
+  - Benefit: Maintains server performance while keeping recent build history
 
-- You will need an EC2 instance already running 
+#### Source Code Management
+![Source Code Management](images/IMG-061609.png)
+- Select "Git"
+  - Why Git?: Industry standard version control system that tracks code changes
 
-- Should use normal image you need to run the app. Examples: 
+- **Repository URL**: Enter your GitHub repo URL (must end with .git)
+  ```
+  https://github.com/yourusername/repo-name.git
+  ```
+  - The .git extension tells Jenkins this is a Git repository
+  - Format: https://github.com/[username]/[repository-name].git
 
-- For the Sparta test app using Node JS 20, you will need Ubuntu 22.04 LTS 
-- For the Sparta test app using Node JS 12, you will need Ubuntu 18.04 LTS 
-- For the Java 17 "World" API, you will need Ubuntu 22.04 LTS 
+- **Credentials**: Select your GitHub credentials
+  - What: SSH key pair for secure communication between Jenkins and GitHub
+  - Why: Allows Jenkins to access your repository without passwords
+  - Setup:
+    1. Private key goes in Jenkins (like a unique house key)
+    2. Public key goes in GitHub (like telling GitHub which key to accept)
+  - Important: When adding private key, include BOTH header and footer:
+  ```
+  -----BEGIN OPENSSH PRIVATE KEY-----
+  [key content]
+  -----END OPENSSH PRIVATE KEY-----
+  ```
+  - Common Error: Missing headers/footers will cause authentication failures
 
-- Use normal SG rules, but allow Jenkin's IP to SSH in 
-- Must have all dependencies installed to run your app 
+#### Branch Configuration
+![Branch Settings](images/IMG-071138.png)
+Under Source Code Management > Additional Behaviors:
+1. Click "Add" > "Merge before build"
+   - Why: Ensures code changes are compatible with main branch before building
 
-3. Document with: 
+2. Configure merge settings:
+   - **Name of repository**: `origin`
+     - What: The default name for your GitHub repository
+     - Why: Tells Jenkins where to find your code
+   
+   - **Branch to merge to**: `main`
+     - What: Your production-ready code branch
+     - Why: This is where tested code will end up
+   
+   - **Merge strategy**: Default
+     - What: How Git combines code changes
+     - Why: Works well for most situations
+   
+   - **Fast-forward mode**: FF only
+     - What: Ensures clean, linear history
+     - Why: Prevents complicated merge scenarios
 
-- important screenshots (especially homepage updated via CICD pipeline) 
-- diagram to explain your CICD pipeline 
-- paste link to documentation around COB
+#### Post-Build Actions
+![Post Build Configuration](images/IMG-071136.png)
+
+##### Git Publisher Configuration
+1. Add "Git Publisher"
+   - What: Handles Git operations after build
+   - Why: Ensures code changes are properly saved
+
+2. Enable Important Options:
+   - ✅ **Push Only If Build Succeeds**
+     - What: Only pushes code if all tests pass
+     - Why: Prevents broken code from reaching production
+   
+   - ✅ **Merge Results**
+     - What: Saves the results of merging dev into main
+     - Why: Keeps main branch updated with tested changes
+
+3. Configure Push Settings:
+   - **Branch to push**: `main`
+     - What: The target branch for deployment
+     - Why: Main branch represents production code
+   
+   - **Target remote name**: `origin`
+     - What: Your GitHub repository
+     - Why: Tells Jenkins where to push changes
+
+##### Additional Post-Build Steps
+4. Archive Build Artifacts
+   - What: Saves important files from the build
+   - Why: Makes files available for Job 3 deployment
+   ```
+   build/**/*
+   package.json
+   package-lock.json
+   ```
+
+5. Build Other Projects (Optional)
+   - What: Triggers Job 3 automatically
+   - Why: Creates continuous deployment pipeline
+   - Setting: `<yourname>-job3-cd-deploy`
+
+### 2. Setting Up Job 3 (CD Deploy)
+
+#### Creating the Job
+1. Create new Freestyle Project named `<yourname>-job3-cd-deploy`
+2. Configure source code management same as Job 2
+
+#### Build Triggers
+![Build Triggers](images/IMG-071214.png)
+- Select "Build after other projects are built"
+  - What: Automatically starts this job when another job finishes
+  - Why: Creates an automated pipeline where jobs run in sequence
+
+- Project to watch: `<yourname>-job2-ci-merge`
+  - What: The previous job in your pipeline
+  - Why: Ensures proper order: Test → Merge → Deploy
+
+- Trigger only if build is stable
+  - What: Only runs if previous job succeeded
+  - Why: Prevents deploying broken code
+
+#### Artifact Management
+1. Install "Copy Artifact Plugin" if not already installed
+   - What: A Jenkins plugin for sharing files between jobs
+   - Why: Needed to move your built code to the deployment job
+
+2. Add build step: "Copy artifacts from another project"
+   - Project name: `<yourname>-job2-ci-merge`
+     - What: The job containing your tested code
+     - Why: Gets the code ready for deployment
+
+   - Which build: Latest successful build
+     - What: The most recent working version
+     - Why: Ensures you deploy working code
+
+   - Artifacts to copy: `build/**`
+     - What: All files in the build directory
+     - Why: Includes everything needed to run your application
+     - The /** means "include all files and subdirectories"
+
+#### AWS EC2 Deployment Configuration
+![AWS Configuration](images/IMG-071753.png)
+
+##### Setting Up SSH Access
+1. Add SSH credentials for EC2:
+   - Navigate to: Manage Jenkins > Manage Credentials
+   - Click: Add Credentials > SSH Username with private key
+   - Fill in the details:
+     - **Username**: `ubuntu` (or your EC2 username)
+       - What: The default user for Ubuntu EC2 instances
+       - Why: Needed to log into your server
+     
+     - **Private key**: Your .pem file content
+       - What: The private key file from AWS
+       - Why: Allows secure access to your EC2 instance
+       - How: Copy entire content including:
+         ```
+         -----BEGIN RSA PRIVATE KEY-----
+         [key content]
+         -----END RSA PRIVATE KEY-----
+         ```
+
+##### Deployment Commands
+2. Add build step: "Execute shell"
+   ```bash
+   # Deploy to EC2 instance
+   ssh ubuntu@your-ec2-ip '
+     # Navigate to app directory
+     cd /app
+     
+     # Stop existing application (if running)
+     pm2 stop app || true
+     
+     # Install dependencies
+     npm install
+     
+     # Start application using PM2
+     pm2 start app.js
+   '
+   ```
+   
+   Command Breakdown:
+   - `cd /app`: Changes to application directory
+   - `pm2 stop app`: Stops any running instance
+   - `npm install`: Updates dependencies
+   - `pm2 start`: Launches application in background
+
+   Note: Replace `your-ec2-ip` with your actual EC2 instance IP address
+
+## Testing the Pipeline
+
+### Understanding the Test Process
+The pipeline follows a specific flow to ensure safe and tested deployments:
+
+1. Create a dev branch locally:
+   ```bash
+   git checkout -b dev
+   ```
+   - What: Creates a new branch for your changes
+   - Why: Keeps experimental code separate from production
+
+2. Make changes in dev branch
+   - What: Write your new code or fix bugs
+   - Why: Isolates changes until they're tested
+
+3. Push changes to GitHub
+   - What: Uploads your code to GitHub
+   - Why: Triggers the Jenkins pipeline
+
+4. Watch the Pipeline:
+   - Job 1 runs tests
+     - What: Checks if your code works
+     - Why: Catches problems early
+   
+   - Job 2 merges to main if tests pass
+     - What: Combines your changes with production code
+     - Why: Keeps main branch stable
+   
+   - Job 3 deploys to EC2
+     - What: Updates your live application
+     - Why: Makes changes available to users
+
+## Troubleshooting
+
+### Common Issues and Solutions
+
+1. **SSH Key Errors**
+   - **Symptoms**:
+     - "Permission denied (publickey)"
+     - "Authentication failed"
+   
+   - **Solutions**:
+     - Verify private key format:
+       ```
+       -----BEGIN RSA PRIVATE KEY-----
+       [key content]
+       -----END RSA PRIVATE KEY-----
+       ```
+     - Check key permissions on Jenkins:
+       - Should be readable only by Jenkins
+       - Try: `chmod 400 your-key.pem`
+     - Confirm public key is in EC2's authorized_keys
+
+2. **Merge Conflicts**
+   - **Symptoms**:
+     - "Automatic merge failed"
+     - "Merge conflict in [file]"
+   
+   - **Solutions**:
+     1. Pull latest main branch locally
+     2. Merge main into your dev branch
+     3. Resolve conflicts in your code editor
+     4. Test changes locally
+     5. Push updated dev branch
+
+3. **Deployment Failures**
+   - **Symptoms**:
+     - "Connection refused"
+     - "npm: command not found"
+     - Application not starting
+   
+   - **Solutions**:
+     1. EC2 Instance Checks:
+        - Verify instance is running
+        - Check security group allows Jenkins IP
+        - Confirm port 22 (SSH) is open
+     
+     2. Dependencies Check:
+        - Node.js installed: `node --version`
+        - NPM installed: `npm --version`
+        - PM2 installed: `pm2 --version`
+     
+     3. Application Check:
+        - Correct directory structure
+        - All environment variables set
+        - Proper file permissions
+
+4. **Build Artifact Issues**
+   - **Symptoms**:
+     - "No artifacts found"
+     - Empty build directory
+   
+   - **Solutions**:
+     - Verify Job 2 is archiving artifacts
+     - Check artifact path matches exactly
+     - Ensure successful Job 2 build exists
+
+## Glossary of Terms
+
+### Jenkins Terms
+- **Job/Project**: A configured task that Jenkins executes
+- **Build**: Single execution of a job
+- **Workspace**: Directory where Jenkins builds your code
+- **Artifact**: Files generated during a build
+- **Pipeline**: Series of connected jobs
+- **Freestyle Project**: Basic job type in Jenkins
+- **Build Trigger**: Event that starts a job
+- **Post-build Action**: Task executed after build completion
+
+### Git Terms
+- **Branch**: Independent line of development
+- **Merge**: Combining changes from different branches
+- **Origin**: Default name for remote repository
+- **Main/Master**: Primary branch of repository
+- **Dev**: Development branch for testing changes
+- **Push**: Upload local changes to remote repository
+- **Pull**: Download changes from remote repository
+
+### Deployment Terms
+- **SSH**: Secure Shell protocol for remote access
+- **EC2**: Amazon's virtual server service
+- **PM2**: Process manager for Node.js applications
+- **Security Group**: AWS firewall rules
+- **.pem file**: Private key file for SSH access
+- **Port**: Network endpoint (e.g., 22 for SSH)
+- **Environment Variable**: Configuration setting
+
+## Common Errors and Solutions
+
+### 1. Jenkins Build Failures
 ```
-
-![](images/IMG-061132.png)
-
-## Task 2
-
-Make sure Job 1 is linked to /dev 
-Make Job 1 have a post script to link to job2
-
-![](images/IMG-061614.png)
-We also made a new branch called dev, which we will test our changes out on
-
-![](images/IMG-061615.png)
-
-We also pushed a change to this branch which we will test to see if it is merged onto main with Jenkisn job 2
-
-![](images/IMG-061609-1.png)
-
-![](images/IMG-061535-1.png)
-
-First we made a job called `haashim-job2-ci-merge`
-
-We set it up with the default settings
-![](images/IMG-061540.png)
-Where only 5 builds are retained
-
-![](images/IMG-061542.png)
-![](images/IMG-061557.png)
-
-The repository URL needs to end in .git and we need to user the credentials e have already generated. These are the ones we have linked to our Github repo. This is where the private key is on Jenkins and the public key is on Github
-
+ERROR: Build step failed with exception
 ```
-https://github.com/stravos97/tech501-sparta-app-cicd.git
+- **Cause**: Build script error or missing dependency
+- **Solution**: 
+  1. Check build logs for specific error
+  2. Verify all required tools are installed
+  3. Test build commands locally first
+
+### 2. Git Authentication
 ```
-
-![](images/IMG-061609.png)
-
-
-We then made a new b
-
-![](images/IMG-061638.png)
-
-I have currently been stuck on this error which I can't fix. I have check my public and private key, remade them and check if they have been put in the right place but I'm still getting an error 
-
-![](images/IMG-061711.png)
-
-The solution to this error is that when you are copying the private key, you have to include 
-
+ERROR: Permission denied (publickey)
 ```
------BEGIN OPENSSH PRIVATE KEY-----
------END OPENSSH PRIVATE KEY-----
+- **Cause**: SSH key not properly configured
+- **Solution**:
+  1. Verify key format in Jenkins
+  2. Check key permissions
+  3. Test SSH connection manually:
+     ```bash
+     ssh -T git@github.com
+     ```
+
+### 3. Deployment Connection
 ```
-the entire contents of the file including  the hyphens 
-
-look up how to do a git merge with a jenkins plugin
-need to make sure my document is good on how to create a dev branch
-
-![](images/IMG-071057.png)
-
-this is the shortcut way, which switches into the branch too
-![](images/IMG-071058.png)
-
-![](images/IMG-071059.png)
-edit this file to show the changes in our home page for ci/cd,
-
-once this change has been shown on the website, link this in the group chat, do twice, this has to happen in the dev branch
-
-git publisher plugin
-
-![](images/IMG-071136.png)
-
-![](images/IMG-071138.png)
-
-### ✅ **Step 1: Configure Git Publisher to Push Correctly**
-
-1. **In your job configuration**, scroll to **Post-build Actions** > **Git Publisher**.
-2. Make sure the following options are set:
-    - ✅ **Push Only If Build Succeeds**
-    - ✅ **Merge Results**
-3. **Branches to Push**:
-    - Click **Add Branch**, and enter:
-        - **Branch to push:** `main`
-        - **Target remote name:** `origin`
-
-This will ensure the `main` branch gets updated with the result of the merge.
-
----
-
-### ✅ **Step 2: Pre-Build Merge Configuration**
-
-4. Scroll up to **Source Code Management** > **Git**.
-5. Click **Add** under **Additional Behaviours**.
-6. Select **Merge before build**, and configure:
-    - **Name of repository:** `origin`
-    - **Branch to merge to:** `main`
-    - **Merge strategy:** Default (or recursive)
-    - **Fast-forward mode:** Choose **FF only** (matches `--ff-only` behavior you mentioned).
-
----
-
-### 📝 **How It Works**
-
-- The job will **fetch and checkout** the `dev` branch.
-- It will attempt to **merge `dev` into `main` before the build**.
-- If successful, after the build, Jenkins will **push `main` (with merged changes) back to the origin.**
-
----
-
-### 💡 Final Settings Recap:
-
-|Setting|Value|
-|---|---|
-|Source Code Repository|`origin`|
-|Branch Specifier|`*/dev`|
-|Merge before build|`origin` → `main`|
-|Branch to push (Git Publisher)|`main` → `origin`|
-|Fast-forward only|Enabled|
-
-This is the correct way to **merge `dev` into `main` and push the merged result to `main`.** Let me know if anything isn’t clear! 🚀
-
-
-### What You Want:
-
-✅ Push `dev` to `main`.
-
-This is essentially a merge workflow where `dev` is merged into `main`, and then `main` is updated in the repository.
-
----
-
-### Updated Steps to Configure Correctly:
-
-1. **Source Code Management Setup:**
-    
-    - Under **Source Code Management**, ensure:
-        - **Repository URL**: Your Git repository.
-        - **Credentials**: The private SSH key you are using.
-2. **Merge Before Build:**
-    
-    - Click **Add Additional Behaviours** under Source Code Management.
-    - Select **Merge before build** and configure:
-        - **Name of repository**: `origin`
-        - **Branch to merge to**: `main`
-        - **Merge strategy**: Recursive (default is fine)
-        - **Fast-forward mode**: Choose `FF only` (for `--ff-only` behavior)
-3. **Post-Build Actions:**
-    
-    - In **Post-build Actions**, select **Git Publisher**.
-    - Enable:
-        - **Push Only If Build Succeeds** ✅
-        - **Merge Results** ✅
-    - Under **Branches:**
-        - Click **Add Branch**.
-        - **Branch to push**: `main`
-        - **Target remote name**: `origin`
-
-This ensures Jenkins merges `dev` into `main` and then pushes `main`.
-
----
-
-### Explanation of Behavior:
-
-4. Jenkins will fetch all branches.
-5. Jenkins will checkout the `main` branch.
-6. Jenkins will merge the `dev` branch into `main`.
-7. If the build succeeds, Jenkins will push the updated `main` branch back to `origin`.
-
----
-
-### Alternative (Force Push `dev` to `main`):
-
-If you want to directly **replace `main` with `dev` (force push)**, you can:
-
-8. Under **Post-build Actions**, select **Force Push** in **Git Publisher**.
-9. Add a branch as:
-    - **Branch to push**: `dev`
-    - **Target remote name**: `origin`
-    - **Target branch name**: `main`
-
-However, this is a destructive action that overwrites history and should be avoided unless absolutely necessary.
-
-### **🚀 Jenkins Workflow Breakdown**
-
-| Step  | Action                                       | What Happens Internally?                                                                             |
-| ----- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| **1** | **Jenkins fetches the latest code**          | Runs `git fetch --all` to get the latest changes from `origin`.                                      |
-| **2** | **Checks out the dev branch**                | Jenkins switches to `dev` (`git checkout dev`).                                                      |
-| **3** | **Merges dev into main**                     | Jenkins performs `git merge --ff-only origin/dev` to merge `dev` into `main` on the local workspace. |
-| **4** | **Build and test execution (if configured)** | Jenkins runs any defined build steps (compilation, tests, linting, etc.).                            |
-| **5** | **Pushes the merged changes to main**        | If successful, Jenkins runs `git push origin main`, updating `main` on the remote repository.        |
-The file was successfully added to main
-
-![](images/IMG-071152.png)
-
-We are now creating job 3
-
-## **Step 1: Create the Jenkins Job**
-
-1. Go to **Jenkins Dashboard**.
-2. Click **New Item**.
-3. Choose **Freestyle Project**.
-4. Name the job **`<yourname>-job3-cd-deploy`**.
-5. Click **OK** to create the job.
-
-
-
-![](images/IMG-071156.png)
-
-Configure job 3 in the same way as job 1
-
-![](images/IMG-071200.png)
-
-
-## **Step 1: Modify Job 2 (`haashim-job2-ci-merge`) to Archive the Build Artifacts**
-
-1. **Go to Jenkins Dashboard** → Open **`haashim-job2-ci-merge`**.
-    
-2. Click **Configure**.
-    
-3. Scroll to **Post-build Actions**.
-    
-4. Click **Add post-build action** → Select **Archive the artifacts**.
-    
-5. In **Files to archive**, enter:
-    
-    CopyEdit
-    
-    `build/**`
-    
-    - Replace `build/**` with the correct directory where Jenkins generates the tested code.
-    - If using a JAR or specific build file, use something like `target/*.jar`.
-6. **Save** the changes.
-
-![](images/IMG-071214.png)
-
-
-### **✅ Recommended Settings for Archiving Artifacts**
-
-Here’s what you should select:
-
-1. **Files to Archive:** ✅ `build/**`
-    
-    - This ensures **everything inside the `build/` folder** is archived.
-2. **Options to Enable:**
-    
-    - ✅ **Archive artifacts only if build is successful**
-        - Prevents Jenkins from archiving broken builds.
-    - ✅ **Fingerprint all archived artifacts** (Optional)
-        - Helps track builds across different stages.
-    - ✅ **Use default excludes**
-        - This prevents unnecessary system files (like `.git`) from being archived.
-    - ✅ **Treat include and exclude patterns as case-sensitive**
-        - Keeps file matching strict, which is safer.
-3. **Options You Can Ignore:**
-    
-    - ❌ **Do not fail build if archiving returns nothing**
-        - Leave unchecked. If there's nothing to archive, you likely want to fix that.
-    - ❌ **Follow symbolic links**
-        - Not necessary unless your app relies on symlinks.
-
-## **Step 2: Modify Job 3 (`haashim-job3-cd-deploy`) to Copy Artifacts from Job 2**
-
-1. Open **`haashim-job3-cd-deploy`**.
-    
-2. Click **Configure**.
-    
-3. Scroll to **Build Triggers** and **ensure it's triggered by Job 2**:
-    
-    - **Check** "Build after other projects are built".
-    - Enter the name of the previous job (`haashim-job2-ci-merge`).
-    - Select **Trigger only if build is stable**.
-4. Scroll to **Build Steps**.
-    
-5. Click **Add build step** → **Copy artifacts from another project**.
-    
-6. In **Project Name**, enter:
-    
-    sql
-    
-    CopyEdit
-    
-    `haashim-job2-ci-merge`
-    
-7. In **Which Build**, select:
-    
-    - `Latest successful build` (ensures you get the latest tested version).
-8. In **Artifacts to copy**, enter:
-    
-    CopyEdit
-    
-    `build/**`
-    
-    - Again, adjust this based on your actual file structure.
-9. **Save** the changes.
-
-![](images/IMG-071217.png)
-
-## **📌 Step 1: Install the "Copy Artifact Plugin"**
-
-1. **Go to Jenkins Dashboard**.
-2. Click **Manage Jenkins** → **Manage Plugins**.
-3. Go to the **Available Plugins** tab.
-4. **Search for** `Copy Artifact Plugin`.
-5. **Install the plugin**, then restart Jenkins.
-
----
-
-## **📌 Step 2: Add the Copy Artifacts Step in Job 3**
-
-6. Open **Job 3 (`haashim-job3-cd-deploy`)** → **Configure**.
-7. Scroll to **Build Steps** → Click **Add build step**.
-8. Look for **"Copy artifacts from another project"** (this should now be available).
-9. Configure it as follows:
-    - **Project Name:** `haashim-job2-ci-merge`
-    - **Artifacts to copy:** `build/**`
-    - **Which Build:** `Latest successful build`
-
-
-![](images/IMG-071314.png)
-
-
-
-## **Step 2: Configure SSH Access to AWS EC2**
-
-Jenkins needs SSH access to your **AWS EC2 instance** to deploy the app.
-
-### **1. Add SSH Credentials in Jenkins**
-
-10. **Go to Jenkins** > **Manage Jenkins** > **Manage Credentials**.
-11. Under **Global Credentials**, click **Add Credentials**.
-12. Choose **SSH Username with Private Key**.
-13. **Enter the following details**:
-    - **Username**: `ubuntu` (or the appropriate EC2 user)
-    - **Private Key**: Select **Enter Directly**, then paste your `.pem` file content.
-    - **ID**: Give it a unique name like `aws-ec2-ssh-key`.
-
-
-
-1️⃣ **🚨 Deployment Step to AWS EC2 (Must be added in Build Steps)**
-
-- You have copied the artifacts into Jenkins' workspace (`app`), but you need to **copy them to AWS EC2**.
-
-**Solution:**
-
-- Go to **Build Steps** → Click **Add build step** → **Execute Shell**
-- Add the following script to copy and restart the app:
-
-
-Jenkins **already starts `ssh-agent`** and loads the key **before the script runs**, so you **don’t need to manually start it** inside the script.
-
-![](images/IMG-071753.png)
+ERROR: Connection refused to EC2
+```
+- **Cause**: Network/firewall issues
+- **Solution**:
+  1. Check EC2 security group:
+     - Port 22 open for Jenkins IP
+  2. Verify EC2 is running
+  3. Test connection:
+     ```bash
+     ssh -i key.pem ubuntu@ec2-ip
+     ```
+
+### 4. Node.js Application
+```
+ERROR: npm not found
+```
+- **Cause**: Node.js not installed or wrong version
+- **Solution**:
+  1. Install Node.js:
+     ```bash
+     curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
+     sudo apt-get install -y nodejs
+     ```
+  2. Verify installation:
+     ```bash
+     node --version
+     npm --version
+     ```
+
+## Best Practices
+
+### Development Practices
+1. **Branch Management**
+   - Always work in dev branch first
+   - Keep branches up to date with main
+   - Delete old branches after merging
+
+2. **Code Changes**
+   - Keep commits small and focused
+   - Write clear commit messages
+   - Test changes locally before pushing
+
+### Jenkins Best Practices
+1. **Build Management**
+   - Monitor build logs regularly
+   - Set up build notifications
+   - Keep builds fast (under 10 minutes)
+   - Clean up old builds automatically
+
+2. **Security**
+   - Regularly rotate SSH keys
+   - Use credentials management
+   - Limit access permissions
+   - Keep Jenkins updated
+
+3. **Documentation**
+   - Document custom configurations
+   - Keep pipeline documentation updated
+   - Include troubleshooting steps
+   - Document environment requirements
+
+### Deployment Practices
+1. **Version Control**
+   - Tag successful deployments
+   - Keep deployment scripts in repo
+   - Version your application
+
+2. **Monitoring**
+   - Monitor deployment success
+   - Check application logs
+   - Set up alerts for failures
+   - Monitor EC2 resource usage
+
+3. **Backup and Recovery**
+   - Keep backup of configuration
+   - Document rollback procedures
+   - Test recovery processes
