@@ -1,216 +1,316 @@
-![](images/aws-ssh-key-selection.png)
-Use your current ssh key from your pc
+# Setting Up a Two-Tier Architecture in AWS: A Complete Beginner's Guide
 
-Use Ireland for your region
+## Before You Begin
 
-### 1. Launching an AWS EC2 Instance
+### Understanding AWS and Two-Tier Architecture
 
-1. **Select an AMI and Instance Type:**
-    
-    - Use Ubuntu 22.04 (or your preferred Ubuntu version).
-    - Choose a **t3.micro** instance.
-    - Note the instance username (typically `ubuntu`).
-2. **Configure Security Group:**
-    
-    - Allow **SSH** (for testing purposes; disable later for production).
-    - Allow **HTTP** traffic.
-3. **Launch the Instance:**
-    
-    - Click **Launch instance**.
-    - Note the instance's Public IP address.
-4. **SSH Into the Instance:**
-    
-```bash
-    ssh ubuntu@<Public_IP_Address>
+#### What is AWS EC2?
+Amazon Elastic Compute Cloud (EC2) is like having a virtual computer in the cloud. We'll be creating two of these virtual computers:
+1. One for our web application (App Instance)
+2. One for our database (Database Instance)
+
+#### Why Two Separate Instances?
+Think of it like having two separate computers:
+- One computer (App Instance) runs your website
+- Another computer (Database Instance) stores all your data
+This separation makes your application:
+- More secure (database is isolated)
+- Easier to maintain (can update each part separately)
+- More reliable (problems with one don't affect the other)
+
+#### How They Work Together
 ```
-    
-    Replace `<Public_IP_Address>` with your instance’s IP.
+[Users] → [App Instance (Your Website)] → [Database Instance (MongoDB)]
+   ↑           Port 80/3000                    Port 27017
+   |
+Access through
+public IP
+```
 
-![](images/aws-ec2-t3micro-ubuntu.png)
+## Part 1: Setting Up the Database Instance
 
-Take a note of the instance username e.g. `ubuntu`
+### 1. Creating Your First EC2 Instance (Database)
 
-![](images/aws-ec2-allow-ssh-http.png)
+#### A. Getting to EC2
+1. Log into AWS Console
+2. Select "Ireland" region (eu-west-1) from the top right
+   - Why Ireland? It provides good performance for European users
 
-and allow SSH and HTTP traffic. SSH for testing , it will be disabled later
+#### B. Launch an Instance
+1. Click "Launch Instance" button
+2. Name your instance (e.g., "my-database-instance")
 
-Click `Launch instance` and then find the public IP address
+#### C. Choose Your Instance Settings
+1. **Select Amazon Machine Image (AMI)**
+   - Choose "Ubuntu 22.04 LTS"
+   - Why? It's stable, well-supported, and regularly updated
+   ![](images/aws-ec2-t3micro-ubuntu.png)
 
+2. **Instance Type**
+   - Select "t3.micro"
+   - Why? It's:
+     * Free tier eligible
+     * Sufficient for learning and testing
+     * Good balance of CPU and memory
+
+3. **Key Pair**
+   - Use your existing SSH key
+   - Why? This is how you'll securely connect to your instance
+   ![](images/aws-ssh-key-selection.png)
+
+4. **Network Settings**
+   - Keep default VPC
+   - Create new security group
+   - Name it "database-security-group"
+
+5. **Configure Security Group Rules**
+   These are like a firewall - they control what traffic can reach your instance
+   - Allow SSH (Port 22)
+     * Why? For connecting to your instance
+     * Source: Your IP
+   - Allow Custom TCP (Port 27017)
+     * Why? This is MongoDB's port
+     * Source: Custom (We'll set this to your App Instance's security group later)
+   ![](images/aws-security-group-mongodb.png)
+
+6. Click "Launch Instance"
+
+### 2. Connecting to Your Database Instance
+
+#### A. Find Your Instance's IP
+1. Go to EC2 Dashboard
+2. Click "Instances"
+3. Find your instance
+4. Copy the "Public IPv4 address"
+
+#### B. Connect via SSH
+```bash
+ssh ubuntu@<Your-Database-Public-IP>
+```
+Replace `<Your-Database-Public-IP>` with the IP you copied
 ![](images/aws-ssh-connection.png)
 
+### 3. Setting Up MongoDB
 
-So we can ssh into it. In this case:
+#### A. Update Your System
 ```bash
-ssh ubuntu@63.33.65.145
-```
-Note the username of the instance is set when we createed the VM
-
-
-Once we have SSH'd in we are following the same steps as before, namely:
-
-1. Update the system
-2. Install and configure Mongodb
-
-**Update the System:**
-```bsah
 sudo apt-get update && sudo apt-get upgrade -y
 ```
+Why? Ensures you have the latest security updates
 
-**Install Mongo DB**
+#### B. Install MongoDB
+Follow these steps carefully:
+```bash
+# Import MongoDB public key
+curl -fsSL https://pgp.mongodb.com/server-7.0.asc | \
+   sudo gpg -o /usr/share/keyrings/mongodb-server-7.0.gpg \
+   --dearmor
 
-[Setup instructions](https://www.mongodb.com/docs/v7.0/tutorial/install-mongodb-on-ubuntu/)
+# Add MongoDB repository
+echo "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-7.0.gpg ] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/7.0 multiverse" | \
+   sudo tee /etc/apt/sources.list.d/mongodb-org-7.0.list
 
+# Update package list
+sudo apt-get update
+
+# Install MongoDB
+sudo apt-get install -y mongodb-org
+```
 ![](images/mongo-installation.png)
 
-**Configure MongoDB**
+#### C. Configure MongoDB
+1. Edit MongoDB config:
+```bash
+sudo vi /etc/mongod.conf
+```
 
-- Edit the MongoDB configuration file (commonly `/etc/mongod.conf`).
-- Set the `bindIp` to allow connections from your internal network (for example, update to include your VM’s VNet IP).
-
+2. Find the `bindIp` line and change it:
+```yaml
+# network interfaces
+net:
+  port: 27017
+  bindIp: 0.0.0.0
+```
+Why? This allows connections from your App Instance
 ![](images/mongo-bindip-config.png)
-
 ![](images/mongo-config-changes.png)
 
-
-**Enable and Restart MongoDB:**
-
+#### D. Start MongoDB
 ```bash
-sudo systemctl enable mongod 
-sudo systemctl restart mongod 
+sudo systemctl start mongod
+sudo systemctl enable mongod
 sudo systemctl status mongod
 ```
+- `start`: Starts MongoDB now
+- `enable`: Makes MongoDB start automatically on reboot
+- `status`: Checks if MongoDB is running correctly
 
-> **Explanation:**
+## Part 2: Setting Up the App Instance
 
-- `enable mongod`: Ensures MongoDB starts on boot.
-- `restart mongod`: Applies configuration changes.
-- `status mongod`: Verifies MongoDB is running.
+### 1. Create Second EC2 Instance (App)
 
-![](images/aws-security-group-mongodb.png)
+Follow the same steps as before, but with these differences:
+1. Name it "my-app-instance"
+2. Create new security group "app-security-group" with:
+   - SSH (Port 22) - Your IP
+   - HTTP (Port 80) - Anywhere
+   - Custom TCP (Port 3000) - Anywhere
+   ![](images/aws-ec2-allow-ssh-http.png)
+   ![](images/aws-enable-port3000.png)
 
-**Configure Security Group for MongoDB:**
-
-- Allow access to the MongoDB port (usually 27017) so your application can connect using the VNet IP.
-### Deploying the Application
-#### A. SSH Into the Application Instance
-
-For the application tier, use SSH (for example):
-
-![](images/aws-sparta-deploy-step1.png)
-
-![](images/aws-sparta-deploy-step2.png)
-Enable port 3000
-![](images/aws-enable-port3000.png)
-
+### 2. Connect to App Instance
+```bash
+ssh ubuntu@<Your-App-Public-IP>
+```
 ![](images/aws-ssh-into-instance2.png)
 
-We are then SSH'ing into the new one:
+### 3. Setting Up the Application
 
-```bash
-ssh ubuntu@34.253.228.178
-```
-Once logged in, update the system again
-
-Then follow the process of
-
-4. Install NGINX
-5. Install node
-6. Setup the reverse proxy
-
-#### B. Update and Install Dependencies
-
-1. **Update the System:**
-
+#### A. Update System
 ```bash
 sudo apt-get update && sudo apt-get upgrade -y
 ```
 
-2. **Install NGINX:**
-    
-    - NGINX will serve as a web server and reverse proxy.
-        
-        `sudo apt-get install nginx -y` 
-        `sudo systemctl status nginx`
-        
-        - **Explanation:**
-            - `apt-get install nginx`: Installs the NGINX web server.
-            - `systemctl status nginx`: Checks the status of the NGINX service to ensure it's running.
-            - NGINX will serve as a web server and reverse proxy.
-
+#### B. Install NGINX
+```bash
+sudo apt-get install nginx -y
+sudo systemctl status nginx
+```
+Why NGINX? It's a web server that will:
+- Direct traffic to your Node.js app
+- Handle multiple connections efficiently
+- Provide basic security
 ![](images/nginx-installation.png)
 
-**Configure NGINX Reverse Proxy:**
-
-Edit the default site configuration:
-
+#### C. Configure NGINX
+1. Edit configuration:
 ```bash
 sudo vi /etc/nginx/sites-available/default
 ```
 
+2. Replace the location section with:
+```nginx
+location / {
+    proxy_pass http://localhost:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection 'upgrade';
+    proxy_set_header Host $host;
+    proxy_cache_bypass $http_upgrade;
+}
+```
+Why? This tells NGINX to forward web traffic to your Node.js app
 ![](images/Pasted%20image%2020250205150043.png)
 
-Edit this file
-```bash
-sudo vi /etc/nginx/sites-available/default
-```
-
-and set:
-```bash
-location / 
-{ proxy_pass http://localhost:3000; }
-```
-
-Then, restart NGINX:
-
+3. Apply changes:
 ```bash
 sudo systemctl restart nginx
 ```
 
-
-**Install Node & NPM**
-
-1. **Install NPM and Node.js (Using Nodesource):**
-    
+#### D. Install Node.js
 ```bash
+# Add NodeSource repository
 sudo DEBIAN_FRONTEND=noninteractive bash -c "curl -fsSL https://deb.nodesource.com/setup_20.x | bash -"
+
+# Install Node.js and npm
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs
 sudo apt-get install npm
 ```
-	
-1. Verify Installations:   
 
+Verify installation:
 ```bash
-npm -y 
-node -v 
+node -v
 npm -v
 ```
 
-I'm currently using npm -v `8.5.1`, and node -v `v12.22.9`
-
-If you get this error:
-
+If you see version errors:
 ![](images/node-wrong-version-error.png)
+Follow the uninstall/reinstall steps in the error message
 
-**Note:**  
+### 4. Connect to Database
 
-If you encounter a version error, you may need to uninstall and reinstall Node.js using the correct version.
-
-![](images/node-export-db-host.png)
-####   D. Configure the Application Environment
-
-1. **Export the MongoDB Host Variable:**
-You then need to export the DB host as an environmental variable for the sparta app to query the DB
-
+Set up database connection:
 ```bash
-export DB_HOST=mongodb://172.31.48.7:27017/posts
+export DB_HOST=mongodb://<Database-Private-IP>:27017/posts
 printenv DB_HOST
 ```
+Replace `<Database-Private-IP>` with your database instance's private IP
+![](images/node-export-db-host.png)
 
-**Explanation:**  
-This sets the environment variable for your application to connect to the MongoDB instance. Ensure the printed value is correct.
+## Testing Your Setup
 
-#### Deploy and Test the Application:
+### 1. Test Database Connection
+From your App Instance:
+```bash
+# Install MongoDB client
+sudo apt-get install mongodb-clients
 
-Follow your usual process (e.g., cloning your repository, installing dependencies, and starting your application).
+# Try connecting to your database
+mongosh mongodb://<Database-Private-IP>:27017
+```
+You should see the MongoDB shell prompt
 
-_Once deployed, access the DB page to verify connectivity._
+### 2. Test Web Application
+1. Access your app through browser:
+   ```
+   http://<Your-App-Public-IP>
+   ```
+2. You should see your application page
+3. Try accessing the posts page to verify database connection
+
+## Troubleshooting Guide
+
+### Can't Connect to MongoDB?
+1. Check MongoDB is running:
+   ```bash
+   sudo systemctl status mongod
+   ```
+2. Verify bindIp in mongod.conf
+3. Check security group allows port 27017
+4. Verify DB_HOST environment variable
+
+### Application Not Loading?
+1. Check NGINX is running:
+   ```bash
+   sudo systemctl status nginx
+   ```
+2. Verify Node.js version:
+   ```bash
+   node -v
+   ```
+3. Check application logs:
+   ```bash
+   pm2 logs
+   ```
+
+### Security Group Issues?
+1. Verify all required ports are open
+2. Check source IPs/security groups
+3. Remember:
+   - App needs ports 22, 80, 3000
+   - Database needs ports 22, 27017
+
+## Security Best Practices
+
+1. **Regularly Update Systems**
+   ```bash
+   sudo apt-get update && sudo apt-get upgrade -y
+   ```
+
+2. **Monitor Logs**
+   ```bash
+   sudo tail -f /var/log/nginx/error.log  # NGINX errors
+   sudo tail -f /var/log/mongodb/mongod.log  # MongoDB logs
+   ```
+
+3. **Backup Database Regularly**
+   ```bash
+   mongodump --uri="mongodb://<Database-Private-IP>:27017"
+   ```
+
+4. **Keep Security Groups Tight**
+   - Only open necessary ports
+   - Restrict sources where possible
+   - Review rules regularly
+
+Remember: This setup is for learning purposes. Production environments need additional security measures!
